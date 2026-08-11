@@ -18,7 +18,7 @@ return [
 
     'sqlite' => [
         // Dev only. Kept outside the web root by default.
-        'path' => __DIR__ . '/../.dev-data/hnk.sqlite',
+        'path' => __DIR__ . '/.dev-data/hnk.sqlite',
     ],
 
     // Where uploaded payment screenshots are written. Direct HTTP access is

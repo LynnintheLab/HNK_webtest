@@ -58,10 +58,10 @@ node_modules/
 npm-debug.log*
 
 # ---- HNK backend ----
-# Real database credentials. Copy docs/config.sample.php -> docs/config.php.
-docs/config.php
+# Real database credentials. Copy config.sample.php -> config.php.
+config.php
 # Uploaded payment screenshots (private user data).
-docs/storage/receipts/*
-!docs/storage/receipts/.gitkeep
+storage/receipts/*
+!storage/receipts/.gitkeep
 # Local SQLite used for development only.
 .dev-data/
