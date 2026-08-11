@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Account — HNK Web Studio</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../assets/hnk.css">
+</head>
+<body>
+
+<div class="shell">
+  <main class="main">
+    <div class="main-inner">
+
+      <div class="page-head">
+        <h1>Account</h1>
+        <p>Your details, plan and registered devices.</p>
+      </div>
+
+      <div class="notice" id="msg" hidden></div>
+
+      <!-- plan ------------------------------------------------------------->
+      <section class="card" id="planCard">
+        <h2><span data-icon="crown"></span> Plan</h2>
+        <div id="planBody"><span class="spin"></span></div>
+      </section>
+
+      <div class="cols-2">
+
+        <!-- account information ------------------------------------------->
+        <section class="card">
+          <h2><span data-icon="user"></span> Account information</h2>
+          <dl id="infoBody" style="margin:0"><span class="spin"></span></dl>
+        </section>
+
+        <!-- change password ----------------------------------------------->
+        <section class="card">
+          <h2><span data-icon="lock"></span> Change password</h2>
+          <div class="notice" id="pwMsg" hidden></div>
+          <form id="pwForm" novalidate>
+            <div class="field">
+              <label for="curPw">Current password</label>
+              <input class="input" type="password" id="curPw" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label for="newPw">New password</label>
+              <input class="input" type="password" id="newPw" autocomplete="new-password" minlength="8" required>
+            </div>
+            <div class="field">
+              <label for="newPw2">Confirm new password</label>
+              <input class="input" type="password" id="newPw2" autocomplete="new-password" minlength="8" required>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit" id="pwBtn">
+              <span data-icon="check" data-icon-size="18"></span> Update password
+            </button>
+            <p style="margin:var(--sp-3) 0 0;color:var(--muted);font-size:var(--fs-xs)">
+              Changing your password signs you out on every other device.
+            </p>
+          </form>
+        </section>
+      </div>
+
+      <!-- devices ---------------------------------------------------------->
+      <section class="card">
+        <h2><span data-icon="monitor"></span> Devices</h2>
+        <p class="hint" id="deviceHint">Your account can be signed in on a limited number of devices.</p>
+        <div id="deviceBody"><span class="spin"></span></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script src="../assets/icons.js"></script>
+<script src="../assets/api.js"></script>
+<script src="../assets/shell.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var msg = document.getElementById("msg");
+
+  HNK.requireUser().then(function (user) {
+    HNK.renderShell({ user: user, current: "account" });
+    loadProfile();
+    loadDevices();
+  });
+
+  /* ------------------------------------------------------------- profile -- */
+
+  function loadProfile() {
+    HNK.api.profile().then(function (d) {
+      var u = d.user;
+
+      document.getElementById("infoBody").innerHTML =
+          HNK.kv("Name",   HNK.esc(u.name))
+        + HNK.kv("Email",  HNK.esc(u.email))
+        + HNK.kv("Role",   u.role === "admin" ? '<span class="pill pill-warn">Admin</span>' : "User")
+        + HNK.kv("Member since", HNK.fmt.date(u.created_at));
+
+      renderPlan(u);
+      HNK.hydrateIcons(document);
+    }).catch(function (e) {
+      HNK.notify(msg, "err", e.message);
+    });
+  }
+
+  function renderPlan(u) {
+    var p = u.plan;
+    var body = document.getElementById("planBody");
+
+    if (!p.active) {
+      body.innerHTML =
+          '<div class="notice notice-info" style="margin-bottom:var(--sp-4)">'
+        + HNK.icon("info", { size: 16 })
+        + "<span>" + (p.code
+            ? "Your plan expired on " + HNK.esc(HNK.fmt.date(p.expires_at)) + "."
+            : "You don't have a plan yet. Buy Premium to unlock every feature.")
+        + "</span></div>"
+        + '<a class="btn btn-primary btn-block" href="premium.html">'
+        + HNK.icon("crown", { size: 18 }) + " Buy Premium</a>";
+      return;
+    }
+
+    /* Under a week left is worth flagging before it lapses mid-job. */
+    var soon = p.days_left <= 7;
+
+    body.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center;margin-bottom:var(--sp-4)">'
+      + '<span class="pill ' + (soon ? "pill-warn" : "pill-ok") + '">'
+      + HNK.icon(soon ? "alert" : "check", { size: 13 }) + " Active</span>"
+      + '<strong style="font-size:var(--fs-lg)">' + HNK.esc(p.name || p.code) + "</strong>"
+      + "</div>"
+      + '<dl style="margin:0">'
+      + HNK.kv("Days remaining",
+          '<strong style="font-size:var(--fs-h2);color:' + (soon ? "var(--gold-hi)" : "var(--ok)") + '">'
+          + HNK.esc(HNK.fmt.days(p.days_left)) + "</strong>")
+      + HNK.kv("Expires on", HNK.esc(HNK.fmt.dateTime(p.expires_at)))
+      + "</dl>"
+      + '<a class="btn btn-block" href="premium.html" style="margin-top:var(--sp-4)">'
+      + HNK.icon("plus", { size: 18 }) + " Extend plan</a>";
+  }
+
+  /* ------------------------------------------------------------- devices -- */
+
+  function loadDevices() {
+    HNK.api.devices().then(function (d) {
+      document.getElementById("deviceHint").textContent =
+        "Using " + d.used + " of " + d.limit + " device slot" + (d.limit === 1 ? "" : "s") + ".";
+
+      var body = document.getElementById("deviceBody");
+
+      if (!d.devices.length) {
+        body.innerHTML = '<div class="empty">' + HNK.icon("monitor", { size: 28 })
+          + "<div>No devices registered yet.</div></div>";
+        return;
+      }
+
+      body.innerHTML = d.devices.map(function (dev) {
+        var label = dev.label || "Unknown device";
+        var icon  = /iPhone|Android/i.test(label) ? "smartphone"
+                  : /iPad/i.test(label)           ? "tablet"
+                  : /macOS|Windows|Linux/i.test(label) ? "laptop" : "monitor";
+        return '<div class="req" style="display:flex;align-items:center;gap:var(--sp-3)">'
+             + HNK.icon(icon, { size: 22 })
+             + '<div style="flex:1;min-width:0">'
+             + "<strong>" + HNK.esc(label) + "</strong>"
+             + (dev.is_current ? ' <span class="pill pill-ok">This device</span>' : "")
+             + '<div style="color:var(--muted);font-size:var(--fs-sm)">Last used '
+             + HNK.esc(HNK.fmt.dateTime(dev.last_seen_at)) + "</div></div>"
+             + '<button class="btn btn-danger" data-revoke="' + dev.id + '" '
+             + 'style="min-height:38px;padding:0 var(--sp-3)">'
+             + HNK.icon("trash", { size: 16 }) + " Remove</button>"
+             + "</div>";
+      }).join("");
+
+      if (d.used >= d.limit) {
+        body.innerHTML +=
+            '<div class="notice notice-info" style="margin:var(--sp-3) 0 0">'
+          + HNK.icon("info", { size: 16 })
+          + "<span>All slots are in use. Remove a device above, or "
+          + '<a href="premium.html#devices">buy another slot</a>.</span></div>';
+      }
+
+      body.querySelectorAll("[data-revoke]").forEach(function (btn) {
+        btn.addEventListener("click", function () { revoke(btn); });
+      });
+    }).catch(function (e) {
+      HNK.notify(msg, "err", e.message);
+    });
+  }
+
+  function revoke(btn) {
+    var id = parseInt(btn.getAttribute("data-revoke"), 10);
+    if (!confirm("Remove this device? It will be signed out immediately.")) { return; }
+
+    HNK.busy(btn, true);
+    HNK.api.revokeDevice(id).then(function (r) {
+      if (r.signed_out) {
+        location.replace(HNK.pathTo("auth/login.html"));
+        return;
+      }
+      loadDevices();
+    }).catch(function (e) {
+      HNK.busy(btn, false, HNK.icon("trash", { size: 16 }) + " Remove");
+      HNK.notify(msg, "err", e.message);
+    });
+  }
+
+  /* ----------------------------------------------------- change password -- */
+
+  var pwForm = document.getElementById("pwForm");
+  var pwMsg  = document.getElementById("pwMsg");
+  var pwBtn  = document.getElementById("pwBtn");
+
+  pwForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    HNK.clearNotice(pwMsg);
+
+    var cur = document.getElementById("curPw").value;
+    var nw  = document.getElementById("newPw").value;
+    var nw2 = document.getElementById("newPw2").value;
+
+    if (nw.length < 8)  { return HNK.notify(pwMsg, "err", "New password must be at least 8 characters."); }
+    if (nw !== nw2)     { return HNK.notify(pwMsg, "err", "The two new passwords don't match."); }
+
+    HNK.busy(pwBtn, true);
+    HNK.api.changePassword({ current_password: cur, new_password: nw })
+      .then(function (r) {
+        HNK.busy(pwBtn, false, HNK.icon("check", { size: 18 }) + " Update password");
+        pwForm.reset();
+        HNK.notify(pwMsg, "ok", r.message);
+      })
+      .catch(function (err) {
+        HNK.busy(pwBtn, false, HNK.icon("check", { size: 18 }) + " Update password");
+        HNK.notify(pwMsg, "err", err.message);
+      });
+  });
+})();
+</script>
+</body>
+</html>

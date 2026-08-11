@@ -1,0 +1,385 @@
+/* HNK Web Studio — shared shell for the account, billing and admin pages.
+ *
+ * Tokens mirror the ones already in app/index.html so these pages read as part
+ * of the same product. Layout is mobile-first: the base rules target a phone,
+ * and the breakpoints below widen it for tablet and laptop.
+ *
+ *   base            phone   — single column, bottom-safe padding
+ *   >= 640px        tablet  — two-column forms, wider cards
+ *   >= 1024px       laptop  — persistent sidebar, 3-up plan grid
+ *   >= 1440px       desktop — capped measure so text stops stretching
+ */
+
+:root {
+    --ink: #0b0d14;
+    --panel: #131826;
+    --panel-2: #182032;
+    --line: rgba(217, 164, 65, .28);
+    --line-soft: rgba(243, 239, 230, .10);
+    --gold: #d9a441;
+    --gold-hi: #f4d488;
+    --cream: #f3efe6;
+    --muted: #a8a394;
+    --err: #ef8080;
+    --ok: #7ec97e;
+
+    --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px;
+    --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+    --r-sm: 9px; --r-md: 12px; --r-lg: 14px; --r-pill: 999px;
+
+    --fs-2xs: 10px; --fs-xs: 11px; --fs-sm: 12px;
+    --fs-base: 13px; --fs-md: 14px; --fs-lg: 16px;
+    --fs-h2: clamp(18px, 3.6vw, 22px);
+    --fs-h1: clamp(22px, 5vw, 30px);
+
+    --sidebar-w: 232px;
+    --shell-max: 1180px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--cream);
+    font: 400 var(--fs-base)/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI",
+          "Padauk", "Myanmar Text", Roboto, Helvetica, Arial, sans-serif;
+    /* Respect the phone's notch and home indicator. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+             env(safe-area-inset-bottom) env(safe-area-inset-left);
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+a { color: var(--gold-hi); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.hnk-ic { flex: 0 0 auto; vertical-align: -.18em; }
+
+/* ------------------------------------------------------------- shell ---- */
+
+.shell { display: block; }
+
+.topbar {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; align-items: center; gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    background: rgba(11, 13, 20, .92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line-soft);
+}
+.topbar .brand {
+    display: flex; align-items: center; gap: var(--sp-2);
+    font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    font-size: var(--fs-sm); color: var(--gold);
+}
+.topbar .spacer { flex: 1; }
+
+.navtoggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; padding: 0;
+    background: transparent; border: 1px solid var(--line-soft);
+    border-radius: var(--r-sm); color: var(--cream); cursor: pointer;
+}
+
+.sidebar {
+    display: none;
+    padding: var(--sp-4);
+    border-right: 1px solid var(--line-soft);
+}
+.sidebar.open {
+    display: block;
+    position: fixed; inset: 0 auto 0 0; z-index: 40;
+    width: min(280px, 82vw);
+    background: var(--panel);
+    overflow-y: auto;
+}
+.scrim {
+    display: none; position: fixed; inset: 0; z-index: 35;
+    background: rgba(0, 0, 0, .55);
+}
+.scrim.show { display: block; }
+
+.navlink {
+    display: flex; align-items: center; gap: var(--sp-3);
+    padding: var(--sp-3);
+    border-radius: var(--r-sm);
+    color: var(--cream); font-size: var(--fs-md);
+}
+.navlink:hover { background: var(--panel-2); text-decoration: none; }
+.navlink[aria-current="page"] {
+    background: var(--panel-2);
+    color: var(--gold-hi);
+    box-shadow: inset 2px 0 0 var(--gold);
+}
+
+.main { padding: var(--sp-4); }
+.page-head { margin: 0 0 var(--sp-5); }
+.page-head h1 {
+    margin: 0 0 var(--sp-1);
+    font-size: var(--fs-h1); font-weight: 700; letter-spacing: -.01em;
+}
+.page-head p { margin: 0; color: var(--muted); font-size: var(--fs-md); }
+
+/* -------------------------------------------------------------- card ---- */
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-lg);
+    padding: var(--sp-4);
+    margin-bottom: var(--sp-4);
+}
+.card > h2 {
+    display: flex; align-items: center; gap: var(--sp-2);
+    margin: 0 0 var(--sp-3);
+    font-size: var(--fs-h2); font-weight: 600;
+}
+.card > h2 .hnk-ic { color: var(--gold); }
+.card .hint { margin: 0 0 var(--sp-3); color: var(--muted); font-size: var(--fs-sm); }
+
+.grid { display: grid; gap: var(--sp-3); }
+
+/* Definition rows: label above value on a phone, side by side once there's room. */
+.kv { display: grid; gap: var(--sp-1); padding: var(--sp-3) 0; border-bottom: 1px solid var(--line-soft); }
+.kv:last-child { border-bottom: 0; }
+.kv dt { color: var(--muted); font-size: var(--fs-sm); }
+.kv dd { margin: 0; font-size: var(--fs-md); word-break: break-word; }
+
+/* ------------------------------------------------------------- forms ---- */
+
+.field { margin-bottom: var(--sp-4); }
+/* Caption labels only. The upload drop zone is also a <label> and brings its
+   own flex layout, so it must not be caught by this rule. */
+.field label:not(.drop) {
+    display: block; margin-bottom: var(--sp-2);
+    font-size: var(--fs-sm); color: var(--muted);
+}
+.input {
+    width: 100%;
+    padding: 12px var(--sp-3);
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-sm);
+    color: var(--cream);
+    /* 16px keeps iOS Safari from zooming the viewport on focus. */
+    font-size: 16px;
+    font-family: inherit;
+}
+.input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(217, 164, 65, .16);
+}
+.input[aria-invalid="true"] { border-color: var(--err); }
+
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 44px; }
+.pw-toggle {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px;
+    background: transparent; border: 0; border-radius: var(--r-sm);
+    color: var(--muted); cursor: pointer;
+}
+.pw-toggle:hover { color: var(--cream); }
+
+.btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: var(--sp-2);
+    /* 44px tall: the minimum comfortable touch target. */
+    min-height: 44px;
+    padding: 0 var(--sp-5);
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-sm);
+    color: var(--cream);
+    font: 600 var(--fs-md)/1 inherit;
+    font-family: inherit;
+    cursor: pointer;
+}
+.btn:hover { border-color: var(--line); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn-primary {
+    background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+    border-color: transparent; color: #241a06;
+}
+.btn-danger { color: var(--err); border-color: rgba(239, 128, 128, .35); }
+.btn-ghost { background: transparent; }
+.btn-block { width: 100%; }
+
+/* ------------------------------------------------------------ notices --- */
+
+.notice {
+    display: flex; align-items: flex-start; gap: var(--sp-2);
+    padding: var(--sp-3);
+    border-radius: var(--r-sm);
+    font-size: var(--fs-sm);
+    margin-bottom: var(--sp-4);
+}
+.notice-err  { background: rgba(239, 128, 128, .12); color: #ffc9c9; border: 1px solid rgba(239, 128, 128, .3); }
+.notice-ok   { background: rgba(126, 201, 126, .12); color: #cdf0cd; border: 1px solid rgba(126, 201, 126, .3); }
+.notice-info { background: var(--panel-2); color: var(--muted); border: 1px solid var(--line-soft); }
+.notice[hidden] { display: none; }
+
+.pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--r-pill);
+    font-size: var(--fs-xs); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em;
+}
+.pill-ok      { background: rgba(126, 201, 126, .16); color: var(--ok); }
+.pill-warn    { background: rgba(217, 164, 65, .16); color: var(--gold-hi); }
+.pill-err     { background: rgba(239, 128, 128, .16); color: var(--err); }
+.pill-neutral { background: var(--panel-2); color: var(--muted); }
+
+/* --------------------------------------------------------- plan cards --- */
+
+.plans { display: grid; gap: var(--sp-3); }
+.plan {
+    position: relative;
+    display: block; width: 100%; text-align: left;
+    padding: var(--sp-4);
+    background: var(--panel-2);
+    border: 1.5px solid var(--line-soft);
+    border-radius: var(--r-md);
+    color: inherit; font-family: inherit; cursor: pointer;
+}
+.plan:hover { border-color: var(--line); }
+.plan[aria-pressed="true"] {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(217, 164, 65, .14);
+}
+.plan .plan-name { font-size: var(--fs-lg); font-weight: 700; }
+.plan .plan-price { margin-top: var(--sp-1); font-size: var(--fs-h2); color: var(--gold-hi); }
+.plan .plan-sub { margin-top: var(--sp-1); color: var(--muted); font-size: var(--fs-sm); }
+.plan .plan-best {
+    position: absolute; top: var(--sp-3); right: var(--sp-3);
+}
+.plan .plan-check { position: absolute; bottom: var(--sp-4); right: var(--sp-4); color: var(--gold); opacity: 0; }
+.plan[aria-pressed="true"] .plan-check { opacity: 1; }
+
+/* ------------------------------------------------------------- upload --- */
+
+.drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: var(--sp-2);
+    padding: var(--sp-6) var(--sp-4);
+    text-align: center;
+    background: var(--panel-2);
+    border: 1.5px dashed var(--line-soft);
+    border-radius: var(--r-md);
+    color: var(--muted);
+    cursor: pointer;
+}
+.drop:hover, .drop.dragover { border-color: var(--gold); color: var(--cream); }
+.drop .hnk-ic { color: var(--gold); }
+.drop input[type="file"] { display: none; }
+.preview { margin-top: var(--sp-3); }
+.preview img {
+    display: block; width: 100%; max-height: 340px;
+    object-fit: contain;
+    border-radius: var(--r-sm); border: 1px solid var(--line-soft);
+}
+
+/* -------------------------------------------------------------- table --- */
+
+/* Wide content scrolls inside its own box so the page never scrolls sideways. */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+table.tbl th, table.tbl td {
+    padding: var(--sp-3);
+    text-align: left;
+    border-bottom: 1px solid var(--line-soft);
+    white-space: nowrap;
+}
+table.tbl th { color: var(--muted); font-weight: 600; font-size: var(--fs-xs);
+    text-transform: uppercase; letter-spacing: .05em; }
+
+/* Admin queue as stacked cards on a phone, a table from tablet up. */
+.req { padding: var(--sp-4); background: var(--panel-2);
+    border: 1px solid var(--line-soft); border-radius: var(--r-md); margin-bottom: var(--sp-3); }
+.req-head { display: flex; align-items: flex-start; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.req-head .who { flex: 1; min-width: 0; }
+.req-head .who strong { display: block; }
+.req-head .who span { color: var(--muted); font-size: var(--fs-sm); word-break: break-all; }
+.req-shot img {
+    width: 100%; max-height: 260px; object-fit: contain;
+    background: var(--ink); border-radius: var(--r-sm); border: 1px solid var(--line-soft);
+}
+.req-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+
+.empty { padding: var(--sp-8) var(--sp-4); text-align: center; color: var(--muted); }
+.empty .hnk-ic { color: var(--line); margin-bottom: var(--sp-2); }
+
+.stats { display: grid; gap: var(--sp-3); grid-template-columns: repeat(3, 1fr); }
+.stat { padding: var(--sp-3); background: var(--panel-2); border-radius: var(--r-md); text-align: center; }
+.stat b { display: block; font-size: var(--fs-h2); color: var(--gold-hi); }
+.stat span { color: var(--muted); font-size: var(--fs-xs); }
+
+.spin {
+    display: inline-block; width: 15px; height: 15px;
+    border: 2px solid rgba(243, 239, 230, .25);
+    border-top-color: var(--cream);
+    border-radius: 50%;
+    animation: hnk-spin .7s linear infinite;
+}
+@keyframes hnk-spin { to { transform: rotate(360deg); } }
+
+.center-page {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; min-height: 100dvh;
+    padding: var(--sp-4);
+}
+.auth-card { width: 100%; max-width: 420px; }
+.auth-card .card { margin-bottom: var(--sp-3); }
+.auth-foot { text-align: center; color: var(--muted); font-size: var(--fs-sm); }
+
+.sr-only {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ================================ tablet ================================= */
+@media (min-width: 640px) {
+    .main { padding: var(--sp-6); }
+    .card { padding: var(--sp-5); }
+    .kv { grid-template-columns: 200px 1fr; align-items: baseline; gap: var(--sp-4); }
+    .plans { grid-template-columns: repeat(3, 1fr); }
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--sp-4); }
+    .req-head .req-shot { width: 180px; flex: 0 0 180px; }
+    .req { display: grid; grid-template-columns: 1fr 220px; gap: var(--sp-4); align-items: start; }
+    .req-shot img { max-height: 160px; }
+}
+
+/* ================================ laptop ================================= */
+@media (min-width: 1024px) {
+    .shell { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
+    .sidebar {
+        display: block;
+        position: sticky; top: 0; align-self: start;
+        height: 100vh;
+        background: var(--panel);
+    }
+    .sidebar.open { position: sticky; width: auto; }
+    .scrim.show { display: none; }
+    .navtoggle { display: none; }
+    .topbar { grid-column: 1 / -1; }
+    .main { padding: var(--sp-8); }
+    .main-inner { max-width: var(--shell-max); }
+    .cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); align-items: start; }
+    .cols-2 .card { margin-bottom: 0; }
+}
+
+/* =============================== desktop ================================= */
+@media (min-width: 1440px) {
+    .main { padding: var(--sp-8) 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

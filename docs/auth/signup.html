@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Create account — HNK Web Studio</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../assets/hnk.css">
+</head>
+<body>
+
+<main class="center-page">
+  <div class="auth-card">
+
+    <div style="text-align:center;margin-bottom:var(--sp-5)">
+      <div style="color:var(--gold);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:var(--fs-sm)">
+        HNK Web Studio
+      </div>
+      <h1 style="margin:var(--sp-2) 0 0;font-size:var(--fs-h1)">Create account</h1>
+      <p style="margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-md)">
+        Free to sign up. Buy a plan when you're ready.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="notice" id="msg" hidden></div>
+
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="name">Name</label>
+          <input class="input" type="text" id="name" name="name"
+                 autocomplete="name" maxlength="100" required>
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" type="email" id="email" name="email"
+                 autocomplete="email" inputmode="email" required>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="pw-wrap">
+            <input class="input" type="password" id="password" name="password"
+                   autocomplete="new-password" minlength="8" required
+                   aria-describedby="pwHelp">
+            <button type="button" class="pw-toggle" id="pwToggle"
+                    aria-label="Show password" data-icon="eye"></button>
+          </div>
+          <p id="pwHelp" style="margin:var(--sp-2) 0 0;color:var(--muted);font-size:var(--fs-xs)">
+            At least 8 characters.
+          </p>
+        </div>
+
+        <div class="notice notice-info" style="margin-bottom:var(--sp-4)">
+          <span data-icon="monitor" data-icon-size="16"></span>
+          <span>One account works on one device. You can buy extra device slots later.</span>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit" id="submit">
+          <span data-icon="user-plus" data-icon-size="18"></span> Create account
+        </button>
+      </form>
+    </div>
+
+    <p class="auth-foot">
+      Already have an account? <a href="login.html" id="loginLink">Sign in</a>
+    </p>
+  </div>
+</main>
+
+<script src="../assets/icons.js"></script>
+<script src="../assets/api.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var form = document.getElementById("form");
+  var msg  = document.getElementById("msg");
+  var btn  = document.getElementById("submit");
+
+  var next = new URLSearchParams(location.search).get("next") || "";
+  if (next) {
+    document.getElementById("loginLink").href = "login.html?next=" + encodeURIComponent(next);
+  }
+
+  function go() {
+    var dest = (next && next.charAt(0) === "/" && next.charAt(1) !== "/")
+      ? next
+      : HNK.pathTo("app/");
+    location.replace(dest);
+  }
+
+  HNK.api.me().then(function (d) { if (d.user) { go(); } });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    HNK.clearNotice(msg);
+
+    var name  = document.getElementById("name").value.trim();
+    var email = document.getElementById("email").value.trim();
+    var pw    = document.getElementById("password").value;
+
+    if (name.length < 2)  { return HNK.notify(msg, "err", "Please enter your name."); }
+    if (!email)           { return HNK.notify(msg, "err", "Please enter your email address."); }
+    if (pw.length < 8)    { return HNK.notify(msg, "err", "Password must be at least 8 characters."); }
+
+    HNK.busy(btn, true);
+    HNK.api.signup({ name: name, email: email, password: pw })
+      .then(go)
+      .catch(function (err) {
+        HNK.busy(btn, false, HNK.icon("user-plus", { size: 18 }) + " Create account");
+        HNK.notify(msg, "err", err.message);
+        if (err.code === "email_taken") {
+          msg.innerHTML += ' <a href="login.html">Sign in instead</a>';
+        }
+      });
+  });
+
+  var pwInput  = document.getElementById("password");
+  var pwToggle = document.getElementById("pwToggle");
+  pwToggle.addEventListener("click", function () {
+    var show = pwInput.type === "password";
+    pwInput.type = show ? "text" : "password";
+    pwToggle.innerHTML = HNK.icon(show ? "eye-off" : "eye", { size: 20 });
+    pwToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in — HNK Web Studio</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../assets/hnk.css">
+</head>
+<body>
+
+<main class="center-page">
+  <div class="auth-card">
+
+    <div style="text-align:center;margin-bottom:var(--sp-5)">
+      <div style="color:var(--gold);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:var(--fs-sm)">
+        HNK Web Studio
+      </div>
+      <h1 style="margin:var(--sp-2) 0 0;font-size:var(--fs-h1)">Sign in</h1>
+      <p style="margin:var(--sp-1) 0 0;color:var(--muted);font-size:var(--fs-md)">
+        Welcome back. Sign in to open the studio.
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="notice" id="msg" hidden></div>
+
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" type="email" id="email" name="email"
+                 autocomplete="email" inputmode="email" required>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="pw-wrap">
+            <input class="input" type="password" id="password" name="password"
+                   autocomplete="current-password" required>
+            <button type="button" class="pw-toggle" id="pwToggle"
+                    aria-label="Show password" data-icon="eye"></button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit" id="submit">
+          <span data-icon="log-in" data-icon-size="18"></span> Sign in
+        </button>
+      </form>
+    </div>
+
+    <p class="auth-foot">
+      No account yet? <a href="signup.html" id="signupLink">Create one</a>
+    </p>
+  </div>
+</main>
+
+<script src="../assets/icons.js"></script>
+<script src="../assets/api.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var form = document.getElementById("form");
+  var msg  = document.getElementById("msg");
+  var btn  = document.getElementById("submit");
+
+  /* Carry ?next= through to signup so the round trip lands where it started. */
+  var next = new URLSearchParams(location.search).get("next") || "";
+  if (next) {
+    document.getElementById("signupLink").href = "signup.html?next=" + encodeURIComponent(next);
+  }
+
+  function go() {
+    /* Only ever follow a same-site path — an absolute URL here would be an
+       open redirect that phishing could point anywhere. */
+    var dest = (next && next.charAt(0) === "/" && next.charAt(1) !== "/")
+      ? next
+      : HNK.pathTo("app/");
+    location.replace(dest);
+  }
+
+  /* Already signed in? Skip the form. */
+  HNK.api.me().then(function (d) { if (d.user) { go(); } });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    HNK.clearNotice(msg);
+
+    var email = document.getElementById("email").value.trim();
+    var pw    = document.getElementById("password").value;
+
+    if (!email || !pw) {
+      HNK.notify(msg, "err", "Enter your email and password.");
+      return;
+    }
+
+    HNK.busy(btn, true);
+    HNK.api.login({ email: email, password: pw })
+      .then(go)
+      .catch(function (err) {
+        HNK.busy(btn, false, HNK.icon("log-in", { size: 18 }) + " Sign in");
+        HNK.notify(msg, "err", err.message);
+        if (err.code === "device_limit") {
+          msg.innerHTML += ' <a href="../account/premium.html">Buy a device slot</a>';
+        }
+      });
+  });
+
+  var pwInput  = document.getElementById("password");
+  var pwToggle = document.getElementById("pwToggle");
+  pwToggle.addEventListener("click", function () {
+    var show = pwInput.type === "password";
+    pwInput.type = show ? "text" : "password";
+    pwToggle.innerHTML = HNK.icon(show ? "eye-off" : "eye", { size: 20 });
+    pwToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+})();
+</script>
+</body>
+</html>

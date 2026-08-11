@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin | HNK Web Studio</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../assets/hnk.css">
+</head>
+<body>
+
+<div class="shell">
+  <main class="main">
+    <div class="main-inner">
+
+      <div class="page-head">
+        <h1>Payment approvals</h1>
+        <p>Check each transfer against the receiving account before approving.</p>
+      </div>
+
+      <div class="notice" id="msg" hidden></div>
+
+      <section class="card">
+        <div class="stats" id="stats">
+          <div class="stat"><b>—</b><span>Pending</span></div>
+          <div class="stat"><b>—</b><span>Active plans</span></div>
+          <div class="stat"><b>—</b><span>Users</span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-bottom:var(--sp-4)">
+          <button class="btn btn-primary" data-filter="pending"  aria-pressed="true">Pending</button>
+          <button class="btn"             data-filter="approved" aria-pressed="false">Approved</button>
+          <button class="btn"             data-filter="rejected" aria-pressed="false">Rejected</button>
+          <button class="btn"             data-filter="all"      aria-pressed="false">All</button>
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost" id="refresh" aria-label="Refresh">
+            <span data-icon="refresh" data-icon-size="18"></span>
+          </button>
+        </div>
+        <div id="list"><span class="spin"></span></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script src="../assets/icons.js"></script>
+<script src="../assets/api.js"></script>
+<script src="../assets/shell.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var msg    = document.getElementById("msg");
+  var filter = "pending";
+
+  HNK.requireAdmin().then(function (user) {
+    HNK.renderShell({ user: user, current: "admin" });
+    loadStats();
+    load();
+  });
+
+  document.querySelectorAll("[data-filter]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      filter = btn.getAttribute("data-filter");
+      document.querySelectorAll("[data-filter]").forEach(function (b) {
+        var on = b === btn;
+        b.setAttribute("aria-pressed", String(on));
+        b.classList.toggle("btn-primary", on);
+      });
+      load();
+    });
+  });
+
+  document.getElementById("refresh").addEventListener("click", function () {
+    loadStats();
+    load();
+  });
+
+  function loadStats() {
+    HNK.api.adminStats().then(function (d) {
+      var s = d.stats;
+      document.getElementById("stats").innerHTML =
+          '<div class="stat"><b>' + s.pending + "</b><span>Pending</span></div>"
+        + '<div class="stat"><b>' + s.active_plans + "</b><span>Active plans</span></div>"
+        + '<div class="stat"><b>' + s.users + "</b><span>Users</span></div>";
+    }).catch(function () { /* stats are decorative; the queue below matters */ });
+  }
+
+  var STATUS = {
+    pending:  { pill: "pill-warn", icon: "hourglass",    label: "Pending" },
+    approved: { pill: "pill-ok",   icon: "check-circle", label: "Approved" },
+    rejected: { pill: "pill-err",  icon: "x-circle",     label: "Rejected" }
+  };
+
+  function load() {
+    var list = document.getElementById("list");
+    list.innerHTML = '<span class="spin"></span>';
+
+    HNK.api.adminRequests(filter).then(function (d) {
+      if (!d.requests.length) {
+        list.innerHTML = '<div class="empty">' + HNK.icon("check-circle", { size: 28 })
+          + "<div>Nothing " + HNK.esc(filter === "all" ? "here" : filter) + " right now.</div></div>";
+        return;
+      }
+
+      list.innerHTML = d.requests.map(card).join("");
+
+      list.querySelectorAll("[data-approve]").forEach(function (b) {
+        b.addEventListener("click", function () { review("approve", b); });
+      });
+      list.querySelectorAll("[data-reject]").forEach(function (b) {
+        b.addEventListener("click", function () { review("reject", b); });
+      });
+    }).catch(function (e) {
+      list.innerHTML = "";
+      HNK.notify(msg, "err", e.message);
+    });
+  }
+
+  function card(r) {
+    var s    = STATUS[r.status] || STATUS.pending;
+    var what = r.kind === "device"
+      ? r.device_qty + " extra device" + (r.device_qty === 1 ? "" : "s")
+      : (r.plan_name || r.plan_code || "Plan");
+
+    /* The receipt is fetched through the API so the ownership check applies;
+       a signed-in admin is allowed, anyone else gets a 403. */
+    return '<div class="req" id="req-' + r.id + '">'
+      + "<div>"
+      + '<div class="req-head"><div class="who">'
+      + "<strong>" + HNK.esc(r.user_name) + "</strong>"
+      + "<span>" + HNK.esc(r.user_email) + "</span></div>"
+      + '<span class="pill ' + s.pill + '">' + HNK.icon(s.icon, { size: 13 }) + " " + s.label + "</span>"
+      + "</div>"
+      + '<dl style="margin:0">'
+      + HNK.kv("Buying", HNK.esc(what) + (r.price_mmk ? " · " + HNK.esc(HNK.fmt.mmk(r.price_mmk)) : ""))
+      + HNK.kv("Transaction ID", '<code style="font-size:var(--fs-md);letter-spacing:.2em">'
+          + HNK.esc(r.txn_last6) + "</code>")
+      + HNK.kv("Submitted", HNK.esc(HNK.fmt.dateTime(r.created_at)))
+      + HNK.kv("Current plan", r.days_left > 0
+          ? HNK.esc(HNK.fmt.days(r.days_left)) + " left"
+          : '<span style="color:var(--muted)">none</span>')
+      + HNK.kv("Device slots", String(r.device_limit))
+      + (r.admin_note ? HNK.kv("Note", HNK.esc(r.admin_note)) : "")
+      + "</dl>"
+      + (r.status === "pending"
+          ? '<div class="req-actions">'
+            + '<button class="btn btn-primary" data-approve="' + r.id + '">'
+            + HNK.icon("check", { size: 16 }) + " Approve</button>"
+            + '<button class="btn btn-danger" data-reject="' + r.id + '">'
+            + HNK.icon("x", { size: 16 }) + " Reject</button>"
+            + "</div>"
+          : "")
+      + "</div>"
+      + '<div class="req-shot"><a href="' + HNK.esc(HNK.api.receiptUrl(r.id)) + '" target="_blank" rel="noopener">'
+      + '<img src="' + HNK.esc(HNK.api.receiptUrl(r.id)) + '" alt="Payment screenshot from '
+      + HNK.esc(r.user_name) + '" loading="lazy"></a></div>'
+      + "</div>";
+  }
+
+  function review(kind, btn) {
+    var id   = parseInt(btn.getAttribute("data-" + kind), 10);
+    var note = "";
+
+    if (kind === "reject") {
+      note = prompt("Why is this being rejected? The user will see this.");
+      if (note === null) { return; }
+      if (!note.trim())  { return HNK.notify(msg, "err", "A reason is required when rejecting."); }
+    } else {
+      note = prompt("Optional note (leave blank to skip):") || "";
+    }
+
+    HNK.busy(btn, true);
+    HNK.api[kind === "approve" ? "approve" : "reject"](id, note)
+      .then(function (r) {
+        HNK.notify(msg, "ok", r.message);
+        loadStats();
+        load();
+      })
+      .catch(function (e) {
+        HNK.busy(btn, false, HNK.icon(kind === "approve" ? "check" : "x", { size: 16 })
+          + (kind === "approve" ? " Approve" : " Reject"));
+        HNK.notify(msg, "err", e.message);
+      });
+  }
+})();
+</script>
+</body>
+</html>

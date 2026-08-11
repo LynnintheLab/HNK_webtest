@@ -1,0 +1,3 @@
+# Payment screenshots are private — never served directly.
+# api/receipt.php reads them after an ownership/admin check.
+Require all denied

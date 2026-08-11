@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Orders | HNK Web Studio</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../assets/hnk.css">
+</head>
+<body>
+
+<div class="shell">
+  <main class="main">
+    <div class="main-inner">
+
+      <div class="page-head">
+        <h1>My Orders</h1>
+        <p>Every payment you've submitted, and where it stands.</p>
+      </div>
+
+      <div class="notice" id="msg" hidden></div>
+      <section class="card"><div id="list"><span class="spin"></span></div></section>
+
+    </div>
+  </main>
+</div>
+
+<script src="../assets/icons.js"></script>
+<script src="../assets/api.js"></script>
+<script src="../assets/shell.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var msg = document.getElementById("msg");
+
+  HNK.requireUser().then(function (user) {
+    HNK.renderShell({ user: user, current: "orders" });
+    load();
+  });
+
+  var STATUS = {
+    pending:  { pill: "pill-warn",    icon: "hourglass",    label: "Awaiting review" },
+    approved: { pill: "pill-ok",      icon: "check-circle", label: "Approved" },
+    rejected: { pill: "pill-err",     icon: "x-circle",     label: "Rejected" }
+  };
+
+  function load() {
+    HNK.api.myOrders().then(function (d) {
+      var list = document.getElementById("list");
+
+      if (!d.requests.length) {
+        list.innerHTML = '<div class="empty">' + HNK.icon("receipt", { size: 28 })
+          + "<div>You haven't submitted any payments yet.</div>"
+          + '<a class="btn btn-primary" href="premium.html" style="margin-top:var(--sp-4)">'
+          + HNK.icon("crown", { size: 18 }) + " Buy Premium</a></div>";
+        return;
+      }
+
+      list.innerHTML = d.requests.map(function (r) {
+        var s = STATUS[r.status] || STATUS.pending;
+        var what = r.kind === "device"
+          ? r.device_qty + " extra device" + (r.device_qty === 1 ? "" : "s")
+          : (r.plan_name || r.plan_code || "Plan");
+
+        return '<div class="req" style="display:block">'
+          + '<div style="display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center;margin-bottom:var(--sp-3)">'
+          + '<span class="pill ' + s.pill + '">' + HNK.icon(s.icon, { size: 13 }) + " " + s.label + "</span>"
+          + '<strong style="flex:1">' + HNK.esc(what) + "</strong>"
+          + "</div>"
+          + '<dl style="margin:0">'
+          + HNK.kv("Transaction ID", "<code>" + HNK.esc(r.txn_last6) + "</code>")
+          + HNK.kv("Submitted", HNK.esc(HNK.fmt.dateTime(r.created_at)))
+          + (r.reviewed_at ? HNK.kv("Reviewed", HNK.esc(HNK.fmt.dateTime(r.reviewed_at))) : "")
+          + (r.admin_note ? HNK.kv("Note from admin", HNK.esc(r.admin_note)) : "")
+          + "</dl>"
+          + (r.status === "rejected"
+              ? '<a class="btn btn-block" href="premium.html" style="margin-top:var(--sp-3)">'
+                + HNK.icon("refresh", { size: 18 }) + " Try again</a>"
+              : "")
+          + "</div>";
+      }).join("");
+    }).catch(function (e) {
+      HNK.notify(msg, "err", e.message);
+      document.getElementById("list").innerHTML = "";
+    });
+  }
+})();
+</script>
+</body>
+</html>

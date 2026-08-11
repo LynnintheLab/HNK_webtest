@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buy Premium — HNK Web Studio</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../assets/hnk.css">
+</head>
+<body>
+
+<div class="shell">
+  <main class="main">
+    <div class="main-inner">
+
+      <div class="page-head">
+        <h1>Buy Premium</h1>
+        <p>Choose a plan, transfer the amount, then upload your payment screenshot for review.</p>
+      </div>
+
+      <div class="notice" id="msg" hidden></div>
+
+      <form id="buyForm" novalidate>
+
+        <!-- step 1: what to buy -------------------------------------------->
+        <section class="card">
+          <h2><span data-icon="tag"></span> 1. Choose a plan</h2>
+
+          <div style="display:flex;gap:var(--sp-2);margin-bottom:var(--sp-4)">
+            <button type="button" class="btn" id="tabPlan"   aria-pressed="true">Plan</button>
+            <button type="button" class="btn" id="tabDevice" aria-pressed="false">Extra device</button>
+          </div>
+
+          <div id="planPane">
+            <div class="plans" id="plans"><span class="spin"></span></div>
+          </div>
+
+          <div id="devicePane" hidden>
+            <p class="hint">
+              Your account works on one device by default. Buy extra slots to sign in
+              somewhere else without removing your current device.
+            </p>
+            <div class="field" style="max-width:260px">
+              <label for="deviceQty">How many extra devices?</label>
+              <input class="input" type="number" id="deviceQty" min="1" max="10" value="1" inputmode="numeric">
+            </div>
+          </div>
+        </section>
+
+        <!-- step 2: pay ---------------------------------------------------->
+        <section class="card">
+          <h2><span data-icon="card"></span> 2. Transfer the payment</h2>
+          <p class="hint">
+            Send the exact amount to the account below, then keep the confirmation
+            screen. You'll need it in step 3.
+          </p>
+          <dl style="margin:0">
+            <div class="kv"><dt>KBZPay</dt><dd id="payKbz">—</dd></div>
+            <div class="kv"><dt>Wave Money</dt><dd id="payWave">—</dd></div>
+            <div class="kv"><dt>Amount</dt><dd><strong id="payAmount" style="color:var(--gold-hi)">—</strong></dd></div>
+          </dl>
+          <div class="notice notice-info" style="margin:var(--sp-4) 0 0">
+            <span data-icon="info" data-icon-size="16"></span>
+            <span>Edit these payment details in <code>account/premium.html</code> before going live.</span>
+          </div>
+        </section>
+
+        <!-- step 3: prove it ----------------------------------------------->
+        <section class="card">
+          <h2><span data-icon="upload"></span> 3. Upload proof of payment</h2>
+
+          <div class="field">
+            <label for="fileInput">Payment screenshot</label>
+            <label class="drop" id="drop" for="fileInput">
+              <span data-icon="image" data-icon-size="28"></span>
+              <span id="dropText">Tap to choose a screenshot, or drag one here</span>
+              <span style="font-size:var(--fs-xs)">JPG, PNG or WebP · up to 5 MB</span>
+              <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp">
+            </label>
+            <div class="preview" id="preview" hidden></div>
+          </div>
+
+          <div class="field" style="max-width:320px">
+            <label for="txn">Last 6 characters of the transaction ID</label>
+            <input class="input" type="text" id="txn" maxlength="6" minlength="6"
+                   inputmode="latin" autocapitalize="characters" spellcheck="false"
+                   style="letter-spacing:.3em;text-transform:uppercase;font-family:ui-monospace,Menlo,Consolas,monospace"
+                   placeholder="A1B2C3" required>
+            <p style="margin:var(--sp-2) 0 0;color:var(--muted);font-size:var(--fs-xs)">
+              Letters and numbers only. We use this to match your transfer.
+            </p>
+          </div>
+
+          <button class="btn btn-primary btn-block" type="submit" id="submitBtn">
+            <span data-icon="check" data-icon-size="18"></span> Submit for review
+          </button>
+          <p style="margin:var(--sp-3) 0 0;color:var(--muted);font-size:var(--fs-xs)">
+            An admin checks your payment manually. Your plan starts as soon as it's approved.
+          </p>
+        </section>
+      </form>
+
+    </div>
+  </main>
+</div>
+
+<script src="../assets/icons.js"></script>
+<script src="../assets/api.js"></script>
+<script src="../assets/shell.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  /* ---- Payment details. Replace with your real receiving accounts. ------ */
+  var PAY = {
+    kbzpay: "09-xxx xxx xxx  (Name)",
+    wave:   "09-xxx xxx xxx  (Name)",
+    devicePriceMmk: 15000
+  };
+
+  var msg       = document.getElementById("msg");
+  var submitBtn = document.getElementById("submitBtn");
+  var kind      = "plan";
+  var plans     = [];
+  var selected  = null;
+  var file      = null;
+
+  document.getElementById("payKbz").textContent  = PAY.kbzpay;
+  document.getElementById("payWave").textContent = PAY.wave;
+
+  HNK.requireUser().then(function (user) {
+    HNK.renderShell({ user: user, current: "premium" });
+    loadPlans();
+    if (location.hash === "#devices") { setKind("device"); }
+  });
+
+  /* ---------------------------------------------------------------- plans */
+
+  function loadPlans() {
+    HNK.api.plans().then(function (d) {
+      plans = d.plans;
+      var best = plans.reduce(function (a, p) {
+        return (p.price_mmk / p.months) < (a.price_mmk / a.months) ? p : a;
+      }, plans[0]);
+
+      document.getElementById("plans").innerHTML = plans.map(function (p) {
+        var perMonth = Math.round(p.price_mmk / p.months);
+        return '<button type="button" class="plan" data-code="' + HNK.esc(p.code) + '" aria-pressed="false">'
+             + (p === best ? '<span class="pill pill-warn plan-best">Best value</span>' : "")
+             + '<div class="plan-name">' + HNK.esc(p.name) + "</div>"
+             + '<div class="plan-price">' + HNK.esc(HNK.fmt.mmk(p.price_mmk)) + "</div>"
+             + '<div class="plan-sub">' + HNK.esc(HNK.fmt.mmk(perMonth)) + " per month</div>"
+             + '<span class="plan-check">' + HNK.icon("check-circle", { size: 22 }) + "</span>"
+             + "</button>";
+      }).join("");
+
+      document.querySelectorAll(".plan").forEach(function (el) {
+        el.addEventListener("click", function () { selectPlan(el.getAttribute("data-code")); });
+      });
+
+      selectPlan(best.code);
+    }).catch(function (e) { HNK.notify(msg, "err", e.message); });
+  }
+
+  function selectPlan(code) {
+    selected = plans.filter(function (p) { return p.code === code; })[0] || null;
+    document.querySelectorAll(".plan").forEach(function (el) {
+      el.setAttribute("aria-pressed", String(el.getAttribute("data-code") === code));
+    });
+    updateAmount();
+  }
+
+  /* ----------------------------------------------------------- plan/device */
+
+  var tabPlan   = document.getElementById("tabPlan");
+  var tabDevice = document.getElementById("tabDevice");
+
+  function setKind(next) {
+    kind = next;
+    tabPlan.setAttribute("aria-pressed",   String(kind === "plan"));
+    tabDevice.setAttribute("aria-pressed", String(kind === "device"));
+    tabPlan.classList.toggle("btn-primary",   kind === "plan");
+    tabDevice.classList.toggle("btn-primary", kind === "device");
+    document.getElementById("planPane").hidden   = kind !== "plan";
+    document.getElementById("devicePane").hidden = kind !== "device";
+    updateAmount();
+  }
+
+  tabPlan.addEventListener("click",   function () { setKind("plan"); });
+  tabDevice.addEventListener("click", function () { setKind("device"); });
+  setKind("plan");
+
+  var qtyInput = document.getElementById("deviceQty");
+  qtyInput.addEventListener("input", updateAmount);
+
+  function updateAmount() {
+    var el = document.getElementById("payAmount");
+    if (kind === "plan") {
+      el.textContent = selected ? HNK.fmt.mmk(selected.price_mmk) : "—";
+    } else {
+      var qty = Math.max(1, Math.min(10, parseInt(qtyInput.value, 10) || 1));
+      el.textContent = HNK.fmt.mmk(qty * PAY.devicePriceMmk)
+        + " (" + qty + " x " + HNK.fmt.mmk(PAY.devicePriceMmk) + ")";
+    }
+  }
+
+  /* --------------------------------------------------------------- upload */
+
+  var fileInput = document.getElementById("fileInput");
+  var drop      = document.getElementById("drop");
+
+  fileInput.addEventListener("change", function () { takeFile(fileInput.files[0]); });
+
+  ["dragenter", "dragover"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("dragover"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("dragover"); });
+  });
+  drop.addEventListener("drop", function (e) {
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) { takeFile(e.dataTransfer.files[0]); }
+  });
+
+  function takeFile(f) {
+    if (!f) { return; }
+    /* Check here as well as on the server, so the user finds out before
+       spending time uploading a file that will be refused. */
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) {
+      return HNK.notify(msg, "err", "Choose a JPG, PNG or WebP image.");
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      return HNK.notify(msg, "err", "That screenshot is larger than 5 MB.");
+    }
+    HNK.clearNotice(msg);
+    file = f;
+
+    document.getElementById("dropText").textContent = f.name;
+
+    /* Built here rather than sitting empty in the markup, so the page never
+       holds a sourceless image element that could render as a broken box. */
+    var pane = document.getElementById("preview");
+    var url  = URL.createObjectURL(f);
+    var img  = new Image();
+    img.alt     = "Payment screenshot preview";
+    img.onload  = function () { URL.revokeObjectURL(url); };
+    img.src     = url;
+    pane.innerHTML = "";
+    pane.appendChild(img);
+    pane.hidden = false;
+  }
+
+  /* --------------------------------------------------------------- submit */
+
+  document.getElementById("buyForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    HNK.clearNotice(msg);
+
+    var txn = document.getElementById("txn").value.trim().toUpperCase();
+
+    if (kind === "plan" && !selected) { return HNK.notify(msg, "err", "Choose a plan first."); }
+    if (!file)                        { return HNK.notify(msg, "err", "Attach your payment screenshot."); }
+    if (!/^[A-Z0-9]{6}$/.test(txn))   { return HNK.notify(msg, "err", "Enter exactly 6 letters or numbers from the transaction ID."); }
+
+    var fd = new FormData();
+    fd.append("kind", kind);
+    fd.append("txn_last6", txn);
+    fd.append("receipt", file);
+    if (kind === "plan") {
+      fd.append("plan_code", selected.code);
+    } else {
+      fd.append("device_qty", String(Math.max(1, Math.min(10, parseInt(qtyInput.value, 10) || 1))));
+    }
+
+    HNK.busy(submitBtn, true);
+    HNK.api.submit(fd)
+      .then(function (r) {
+        HNK.busy(submitBtn, false, HNK.icon("check", { size: 18 }) + " Submit for review");
+        HNK.notify(msg, "ok", r.message);
+        setTimeout(function () { location.href = "orders.html"; }, 1200);
+      })
+      .catch(function (err) {
+        HNK.busy(submitBtn, false, HNK.icon("check", { size: 18 }) + " Submit for review");
+        HNK.notify(msg, "err", err.message);
+        if (err.code === "already_pending") {
+          msg.innerHTML += ' <a href="orders.html">View your request</a>';
+        }
+      });
+  });
+})();
+</script>
+</body>
+</html>
