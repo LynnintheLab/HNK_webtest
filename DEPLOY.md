@@ -111,8 +111,14 @@ php -S 127.0.0.1:8912 -t docs &
 BASE=http://127.0.0.1:8912 ./test/api_flow_test.sh
 ```
 
+Each run uses fresh per-run email addresses, so it is safe to run repeatedly.
+It clears the local throttle table first, because the suite makes far more
+logins per run than a person would.
+
 Point `BASE` at your live domain to run the same 32 checks against production.
-Note that it creates real accounts, so use a staging database if you do.
+Two caveats if you do: it creates real accounts, so prefer a staging database;
+and it cannot clear the remote throttle table, so a second run inside the hour
+will report `rate_limited` failures. That is the limiter working correctly.
 
 ---
 
