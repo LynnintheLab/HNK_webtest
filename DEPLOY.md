@@ -117,7 +117,55 @@ var PAY = {
 
 These are the accounts your users transfer to, shown in step 2 of checkout.
 
-## 9. SSL
+## 9. Admin subdomain
+
+The admin panel is served from its own hostname, `adminhnk.lynninthelab.space`,
+and is blocked on the main site. Both hostnames serve the **same files**, so
+there is one codebase, one `config.php` and one `storage/receipts` folder — the
+hostname only decides what is reachable.
+
+hPanel → **Domains → Subdomains**:
+
+| Field | Value |
+|---|---|
+| Subdomain | `adminhnk` |
+| Custom folder | **`public_html`** |
+
+The custom folder is the part that matters. Leave it at the default and
+Hostinger creates an empty `public_html/adminhnk` and the subdomain serves
+nothing. Point it at `public_html` and both hostnames share one deployment.
+
+Then hPanel → **Security → SSL** and issue a certificate for the subdomain too.
+Without it, admin login fails the same way the main site does, because the
+session cookie is marked `Secure`.
+
+To verify: `https://adminhnk.lynninthelab.space/` shows the approval queue, and
+`https://hnk.lynninthelab.space/admin/` returns **403**.
+
+**Renaming it.** The hostname prefix appears in two places, and both must
+agree:
+
+- `.htaccess` — the three `adminhnk\.` conditions in the admin host block
+- `assets/shell.js` — `ADMIN_URL` at the top
+
+To go back to a single site, set `ADMIN_URL` to `""` and delete the admin host
+block from `.htaccess`.
+
+### Signing in is separate
+
+A different hostname is a different origin, so the session cookie from the main
+site does not reach the admin subdomain. Sign in again at
+`https://adminhnk.lynninthelab.space/auth/login.html`. That isolation is the
+point: a session stolen from the customer site cannot be replayed against the
+admin panel.
+
+For the same reason `localStorage` is per-origin, so the admin subdomain issues
+a different device id than the main site. Admins are therefore exempt from the
+device-seat limit — otherwise signing into both sites would consume two seats
+and lock an admin out of their own queue at a limit of one. Their devices are
+still recorded, they are just not capped.
+
+## 10. SSL
 
 hPanel → **Security → SSL** → install the free certificate. The `.htaccess`
 already redirects HTTP to HTTPS.
@@ -139,10 +187,11 @@ the session cookie is marked `Secure`. Do this step before testing signup.
 
 Then confirm the protections are live — each of these must return 403 or 404:
 
-    https://yourdomain.com/.git/config
-    https://yourdomain.com/config.php
-    https://yourdomain.com/sql/schema.mysql.sql
-    https://yourdomain.com/storage/receipts/
+    https://hnk.lynninthelab.space/.git/config
+    https://hnk.lynninthelab.space/config.php
+    https://hnk.lynninthelab.space/sql/schema.mysql.sql
+    https://hnk.lynninthelab.space/storage/receipts/
+    https://hnk.lynninthelab.space/admin/          <- must be 403
 
 If `/.git/config` returns a file, `.htaccess` is not being applied. Stop and
 fix that before going live: it exposes your entire source and history.

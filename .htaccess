@@ -41,6 +41,29 @@ RedirectMatch 404 \.(md|sqlite|sql)$
     # bypassed by a differently-cased or encoded path.
     RewriteRule ^\.git(/|$) - [F,L]
 
+    # ================= admin subdomain =================
+    # The admin panel is reachable only through its own host. Both hosts serve
+    # these same files, so there is one codebase, one config.php and one
+    # storage/receipts folder — the hostname only decides what is reachable.
+    #
+    # EDIT THIS PREFIX if your admin subdomain is named differently. It must
+    # match the start of the hostname, e.g. "adminhnk." for
+    # adminhnk.lynninthelab.space.
+
+    # On the admin host, "/" serves the approval queue. This is an internal
+    # rewrite, so the address bar keeps showing the bare subdomain and the
+    # page's ../assets and ../auth links still resolve against the root.
+    RewriteCond %{HTTP_HOST} ^adminhnk\. [NC]
+    RewriteRule ^$ admin/index.html [L]
+
+    # On every other host the admin panel does not exist. api/admin.php already
+    # refuses non-admins on its own; this simply keeps it off the public site.
+    RewriteCond %{HTTP_HOST} !^adminhnk\. [NC]
+    RewriteRule ^admin(/|$) - [F,L]
+
+    RewriteCond %{HTTP_HOST} !^adminhnk\. [NC]
+    RewriteRule ^api/admin\.php$ - [F,L]
+
     # Force HTTPS once the Hostinger SSL certificate is active.
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https

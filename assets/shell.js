@@ -9,6 +9,26 @@
 
     var HNK = global.HNK = global.HNK || {};
 
+    /**
+     * Where the admin panel lives. It runs on its own subdomain so the admin
+     * session is a separate origin from the customer site.
+     *
+     * EDIT THIS if your admin subdomain is named differently. Set it to an
+     * empty string to serve the admin panel from the main site instead, in
+     * which case remove the admin host rules from .htaccess too.
+     */
+    var ADMIN_URL = "https://adminhnk.lynninthelab.space/";
+
+    /** True when the page is being served by the admin host itself. */
+    function onAdminHost() {
+        if (!ADMIN_URL) { return false; }
+        try {
+            return new URL(ADMIN_URL).hostname.toLowerCase() === location.hostname.toLowerCase();
+        } catch (e) {
+            return false;
+        }
+    }
+
     var NAV = [
         { href: "app/",                  icon: "sparkle", label: "Studio",      key: "studio" },
         { href: "account/",              icon: "user",    label: "Account",     key: "account" },
@@ -26,10 +46,21 @@
         var user    = opts.user || {};
         var current = opts.current;
 
-        var links = NAV.filter(function (n) {
-            return !n.adminOnly || user.role === "admin";
-        }).map(function (n) {
-            return '<a class="navlink" href="' + HNK.esc(HNK.pathTo(n.href)) + '"'
+        // The admin host serves only the approval queue, so offering Studio and
+        // billing links there would point at a customer site on the wrong
+        // origin — a separate session the admin is not signed into.
+        var adminHost = onAdminHost();
+
+        var items = adminHost
+            ? [{ href: "admin/", icon: "shield", label: "Payment approvals", key: "admin" }]
+            : NAV.filter(function (n) { return !n.adminOnly || user.role === "admin"; });
+
+        var links = items.map(function (n) {
+            // The admin entry jumps hosts; everything else stays relative.
+            var href = (n.key === "admin" && ADMIN_URL && !adminHost)
+                ? ADMIN_URL
+                : HNK.pathTo(n.href);
+            return '<a class="navlink" href="' + HNK.esc(href) + '"'
                  + (n.key === current ? ' aria-current="page"' : "") + ">"
                  + HNK.icon(n.icon, { size: 18 })
                  + "<span>" + HNK.esc(n.label) + "</span></a>";

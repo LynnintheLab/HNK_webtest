@@ -115,7 +115,14 @@ switch (action()) {
             $used  = (int) ($st->fetch()['n'] ?? 0);
             $limit = (int) $user['device_limit'];
 
-            if ($used >= $limit) {
+            // Admins are staff rather than licensees, and the admin panel lives
+            // on its own subdomain: a separate origin means separate
+            // localStorage, so the same person signing into both sites looks
+            // like two devices. Seat-capping them would lock an admin out of
+            // their own approval queue. The seat is still recorded.
+            $capped = ($user['role'] ?? 'user') !== 'admin';
+
+            if ($capped && $used >= $limit) {
                 fail(
                     'device_limit',
                     'This account is already active on ' . $used . ' device' . ($used === 1 ? '' : 's') .

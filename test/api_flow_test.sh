@@ -101,6 +101,21 @@ check "configured email is admin" "$R" '"role":"admin"'
 R=$(req "$J1" GET "$BASE/api/admin.php?action=requests")
 check "non-admin blocked from admin api" "$R" 'forbidden'
 
+# The admin panel is on its own subdomain, so an admin signing into both sites
+# arrives with two different device ids. Seat-capping them there would lock an
+# admin out of their own queue, so admins are exempt from the device limit.
+AJ="$TMP/admin2.jar"
+curl -s -c "$AJ" "$BASE/api/auth.php?action=me" >/dev/null
+R=$(req "$AJ" POST "$BASE/api/auth.php?action=login" -H 'Content-Type: application/json' \
+  -d '{"email":"'"$ADMIN_EMAIL"'","password":"'"$ADMIN_PW"'","device_id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}')
+check "admin not blocked by the device limit" "$R" '"role":"admin"'
+
+AJ3="$TMP/admin3.jar"
+curl -s -c "$AJ3" "$BASE/api/auth.php?action=me" >/dev/null
+R=$(req "$AJ3" POST "$BASE/api/auth.php?action=login" -H 'Content-Type: application/json' \
+  -d '{"email":"'"$ADMIN_EMAIL"'","password":"'"$ADMIN_PW"'","device_id":"ffffffffffffffffffffffffffffffff"}')
+check "admin still unblocked on a third device" "$R" '"ok":true'
+
 echo "== purchase =="
 php -r '$im=imagecreatetruecolor(400,300);imagefill($im,0,0,imagecolorallocate($im,20,30,60));imagepng($im,"'"$TMP"'/receipt.png");' 2>/dev/null
 php -r 'file_put_contents("'"$TMP"'/fake.png", "<?php echo 1; ?>");'
