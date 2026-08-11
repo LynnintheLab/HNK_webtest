@@ -17,6 +17,22 @@ date_default_timezone_set('UTC');
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
+// Any throwable that escapes an endpoint becomes JSON rather than the host's
+// blank 500 page. The real reason goes to the PHP error log; the client only
+// ever learns that something failed, never why.
+set_exception_handler(static function (Throwable $e): void {
+    error_log('HNK uncaught: ' . $e::class . ': ' . $e->getMessage()
+        . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode([
+        'error'   => 'server_error',
+        'message' => 'The server hit an unexpected error. Check the PHP error log for details.',
+    ]);
+});
+
 const SESSION_COOKIE = 'hnk_session';
 const CSRF_COOKIE    = 'hnk_csrf';
 
@@ -51,21 +67,50 @@ function db(): PDO
         PDO::ATTR_EMULATE_PREPARES   => false,
     ];
 
-    if (($c['driver'] ?? 'mysql') === 'sqlite') {
-        $path = $c['sqlite']['path'];
-        $dir  = dirname($path);
-        if (!is_dir($dir)) {
-            mkdir($dir, 0770, true);
+    // A failed connection must not surface as a blank 500: during setup that
+    // is indistinguishable from a code fault. Report it as JSON the client can
+    // display, without ever echoing the credentials themselves.
+    try {
+        if (($c['driver'] ?? 'mysql') === 'sqlite') {
+            $path = $c['sqlite']['path'];
+            $dir  = dirname($path);
+            if (!is_dir($dir)) {
+                mkdir($dir, 0770, true);
+            }
+            $pdo = new PDO('sqlite:' . $path, null, null, $opts);
+            $pdo->exec('PRAGMA foreign_keys = ON');
+            $pdo->exec('PRAGMA journal_mode = WAL');
+        } else {
+            $m   = $c['mysql'];
+            $dsn = sprintf('mysql:host=%s;dbname=%s;charset=%s', $m['host'], $m['database'], $m['charset'] ?? 'utf8mb4');
+            $pdo = new PDO($dsn, $m['username'], $m['password'], $opts);
         }
-        $pdo = new PDO('sqlite:' . $path, null, null, $opts);
-        $pdo->exec('PRAGMA foreign_keys = ON');
-        $pdo->exec('PRAGMA journal_mode = WAL');
-    } else {
-        $m   = $c['mysql'];
-        $dsn = sprintf('mysql:host=%s;dbname=%s;charset=%s', $m['host'], $m['database'], $m['charset'] ?? 'utf8mb4');
-        $pdo = new PDO($dsn, $m['username'], $m['password'], $opts);
+    } catch (PDOException $e) {
+        error_log('HNK db connect failed: ' . $e->getMessage());
+        json_out([
+            'error'   => 'db_unavailable',
+            'message' => 'Cannot connect to the database. Check the database name, '
+                       . 'username and password in config.php against hPanel -> '
+                       . 'Databases -> MySQL Databases.',
+            'hint'    => db_hint_from($e),
+        ], 500);
     }
     return $pdo;
+}
+
+/**
+ * Turns a driver error into one plain sentence about what to change.
+ * Deliberately derived from the SQLSTATE, never from the message text, so no
+ * part of the connection string can be reflected back to the client.
+ */
+function db_hint_from(PDOException $e): string
+{
+    return match ($e->getCode()) {
+        '1045', '28000' => 'The username or password is wrong.',
+        '1049', '42000' => 'That database name does not exist. Use the full prefixed name, e.g. u123456789_hnk.',
+        '2002', 'HY000' => 'Could not reach the database server. Host should normally be "localhost".',
+        default         => 'Check all four values in config.php.',
+    };
 }
 
 /** SQLite and MySQL disagree on now(); normalise so queries stay portable. */
